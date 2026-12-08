@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buonanotte amore 🤍</title>
+<meta name="description" content="Un cielo di stelle, solo per te 🤍">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Buonanotte amore 🤍">
+<meta property="og:description" content="Un cielo di stelle, solo per te. Tocca il cielo.">
+<!-- SOSTITUISCI TUOUTENTE e NOMEREPO con i tuoi (link assoluto, serve a WhatsApp) -->
+<meta property="og:url" content="https://TUOUTENTE.github.io/NOMEREPO/">
+<meta property="og:image" content="https://TUOUTENTE.github.io/NOMEREPO/anteprima.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#030820">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,400;1,500;1,600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;overflow:hidden;background:#030820;color:#fff;font-family:"Cormorant Garamond",Georgia,serif}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;animation:cielo 3s ease-out both}
+  .t{position:fixed;left:0;right:0;bottom:calc(10vh + env(safe-area-inset-bottom,0px));text-align:center;padding:0 22px;pointer-events:none}
+  h1{font-style:italic;font-weight:500;font-size:clamp(46px,14vw,104px);line-height:1;letter-spacing:.01em;color:#fff7fb;
+     text-shadow:0 0 24px rgba(255,190,225,.5),0 0 70px rgba(160,130,255,.45);animation:in 3.2s cubic-bezier(.2,.7,.2,1) .3s both}
+  p{margin-top:16px;font-style:italic;font-weight:500;font-size:clamp(20px,5.2vw,28px);color:#e8dcfb;opacity:.92;transition:opacity .8s;min-height:1.4em;text-shadow:0 0 18px rgba(120,140,255,.5)}
+  @keyframes in{from{opacity:0;filter:blur(18px);transform:translateY(16px) scale(.97)}to{opacity:1;filter:blur(0);transform:none}}
+  @keyframes cielo{from{opacity:0}to{opacity:1}}
+  @media (prefers-reduced-motion:reduce){h1,canvas{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Cielo stellato"></canvas>
+<div class="t"><h1>Buonanotte amore 🤍</h1><p id="m">Tocca il cielo</p></div>
+<script>
+(() => {
+  const cv = document.getElementById('c'), x = cv.getContext('2d'), msg = document.getElementById('m');
+  const R = (a, b) => a + Math.random() * (b - a), PI2 = Math.PI * 2;
+  const ridotto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W, H, dpr, neb, dust, stars = [], motes = [], trail = [], shoot = [], heart = [], px = 0, py = 0, tx = 0, ty = 0, cuore = false;
+
+  // rumore frattale per Via Lattea e nebulose
+  const hash = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  const vn = (a, b) => { const i = Math.floor(a), j = Math.floor(b), fx = a - i, fy = b - j, u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+    const A = hash(i, j), B = hash(i + 1, j), C = hash(i, j + 1), D = hash(i + 1, j + 1); return A + (B - A) * u + (C - A) * v + (A - B - C + D) * u * v; };
+  const fbm = (a, b, o = 5) => { let s = 0, k = .5; for (let n = 0; n < o; n++) { s += k * vn(a, b); a = a * 2.03 + 17.1; b = b * 2.03 + 9.7; k *= .5; } return s; };
+  const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+  // sprite morbidi ad alta risoluzione
+  const sprite = c => { const z = 128, s = document.createElement('canvas'); s.width = s.height = z; const g = s.getContext('2d'), r = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2);
+    r.addColorStop(0, `rgba(${c},1)`); r.addColorStop(.08, `rgba(${c},.7)`); r.addColorStop(.22, `rgba(${c},.25)`); r.addColorStop(.5, `rgba(${c},.06)`); r.addColorStop(1, `rgba(${c},0)`); g.fillStyle = r; g.fillRect(0, 0, z, z); return s; };
+  const SP = { w: sprite('255,255,255'), b: sprite('180,208,255'), p: sprite('255,205,230'), y: sprite('255,226,185') };
+  const glow = (spr, X, Y, size, a) => { x.globalAlpha = a; x.drawImage(spr, X - size / 2, Y - size / 2, size, size); };
+
+  function costruisciSfondo() {
+    const S = Math.max(W, H), bw = H * .2, ang = -.5, ca = Math.cos(ang), sa = Math.sin(ang);
+    // --- strato nebulose + Via Lattea ---
+    neb = document.createElement('canvas'); neb.width = W * dpr; neb.height = H * dpr;
+    const b = neb.getContext('2d'); b.scale(dpr, dpr);
+    const g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#020718'); g.addColorStop(.55, '#07154a'); g.addColorStop(1, '#12236e');
+    b.fillStyle = g; b.fillRect(0, 0, W, H);
+    const k = Math.min(.6, Math.sqrt(450000 / (W * H))), sw = Math.ceil(W * k), sh = Math.ceil(H * k);
+    const o = document.createElement('canvas'); o.width = sw; o.height = sh; const oc = o.getContext('2d'), im = oc.createImageData(sw, sh), d = im.data;
+    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+      const X = i / k, Y = j / k, dx = X - W / 2, dy = Y - H * .42, q = (-dx * sa + dy * ca) / bw;
+      const nx = X / S * 4.2, ny = Y / S * 4.2, m = fbm(nx, ny, 6), dst = fbm(nx * 1.8 + 5, ny * 1.8 + 3, 5);
+      let band = Math.exp(-q * q * 1.3) * (.35 + m * 1.25);
+      band *= 1 - cl((dst - .47) * 2.6, 0, .9) * Math.exp(-q * q * .6);
+      const hot = cl(band * 1.5 - .25);
+      const rose = fbm(nx * .7 + 20, ny * .7 + 8, 5) * Math.exp(-(((X - W * .2) / S) ** 2 + ((Y - H * .72) / S) ** 2) * 4);
+      const vio = fbm(nx * .6 + 40, ny * .6 + 2, 5) * Math.exp(-(((X - W * .85) / S) ** 2 + ((Y - H * .2) / S) ** 2) * 2.2);
+      const p = (j * sw + i) * 4;
+      d[p] = band * (85 + hot * 140) + rose * 105 + vio * 30; d[p + 1] = band * (120 + hot * 110) + rose * 55 + vio * 95; d[p + 2] = band * (225 + hot * 30) + rose * 130 + vio * 210;
+      d[p + 3] = 255 * cl(band * .9 + rose * .8 + vio * .7);
+    }
+    oc.putImageData(im, 0, 0);
+    b.imageSmoothingEnabled = true; b.imageSmoothingQuality = 'high'; b.drawImage(o, 0, 0, W, H);
+    // grana finissima: elimina le bande di colore del gradiente
+    const gd = b.getImageData(0, 0, neb.width, neb.height), q = gd.data;
+    for (let i = 0; i < q.length; i += 4) { const n = (Math.random() - .5) * 5; q[i] += n; q[i + 1] += n; q[i + 2] += n; }
+    b.putImageData(gd, 0, 0);
+
+    // --- strato polvere di stelle nitida (parallasse diverso) ---
+    dust = document.createElement('canvas'); dust.width = W * dpr; dust.height = H * dpr;
+    const c = dust.getContext('2d'); c.scale(dpr, dpr);
+    const tinte = ['255,255,255', '255,255,255', '205,222,255', '255,225,238', '255,232,200'];
+    for (let n = 0; n < Math.min(3200, W * H / 200); n++) {
+      let X, Y; if (Math.random() < .62) { const t = R(-1, 1) * S, a = (R(0, 1) + R(0, 1) + R(0, 1) - 1.5) * bw * .75; X = W / 2 + t * ca - a * sa; Y = H * .42 + t * sa + a * ca; } else { X = R(0, W); Y = R(0, H); }
+      if (X < -20 || X > W + 20 || Y < -20 || Y > H + 20) continue;
+      const big = Math.random() < .06, r = big ? R(.6, 1) : R(.22, .55), t = tinte[Math.floor(R(0, tinte.length))];
+      if (big) { const gg = c.createRadialGradient(X, Y, 0, X, Y, r * 4); gg.addColorStop(0, `rgba(${t},.35)`); gg.addColorStop(1, `rgba(${t},0)`); c.fillStyle = gg; c.beginPath(); c.arc(X, Y, r * 4, 0, PI2); c.fill(); }
+      c.fillStyle = `rgba(${t},${R(.3, 1)})`; c.beginPath(); c.arc(X, Y, r, 0, PI2); c.fill();
+    }
+  }
+
+  function resize() {
+    dpr = Math.min(devicePixelRatio || 1, 3); W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    costruisciSfondo();
+    const sp = [SP.w, SP.w, SP.b, SP.p, SP.y];
+    stars = Array.from({ length: Math.round(Math.min(220, W * H / 4000)) }, (_, i) => {
+      const z = Math.random(), br = i < 14;
+      return { x: R(0, W), y: R(0, H * .92), z, r: br ? R(1.5, 2.3) : .45 + z * 1.0, br, f: R(.5, 1.8), o: R(0, 7), s: br ? sp[Math.floor(R(0, 5))] : sp[Math.floor(R(0, 5))] };
+    });
+    motes = Array.from({ length: 26 }, () => ({ x: R(0, W), y: R(0, H), z: R(.4, 1), r: R(5, 15), vx: R(-.06, .06), vy: R(-.05, .02), a: R(.05, .16), o: R(0, 7), s: Math.random() < .6 ? SP.b : SP.p }));
+    if (cuore) { cuore = false; faiCuore(W / 2, H * .3); }
+  }
+
+  function faiCuore(sx, sy) {
+    const s = Math.min(W, H * .8) / 36, cx = W / 2, cy = H * .3, N = 420;
+    heart = Array.from({ length: N }, (_, i) => {
+      const t = (i / N) * PI2, edge = i % 2 ? 1 : Math.sqrt(R(.1, 1));
+      const hx = 16 * Math.pow(Math.sin(t), 3), hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      return { x: sx, y: sy, tx: cx + hx * s * edge, ty: cy + hy * s * edge + s * 1.5, k: R(.006, .016), ang: R(0, PI2), sp: R(3, 13), r: R(.5, 1.5), o: R(0, 7), delay: R(0, 24), w: Math.random() < .3 };
+    });
+    cuore = true;
+    msg.style.opacity = 0; setTimeout(() => { msg.textContent = 'Sei la mia stella più bella 💫 Dormi bene 💙'; msg.style.opacity = .95; }, 300);
+    if (navigator.vibrate) navigator.vibrate(15);
+    for (let i = 0; i < 3; i++) setTimeout(cadente, 600 + i * 700);
+  }
+
+  function cadente() { const a = R(.45, .7), v = R(8, 12); shoot.push({ x: R(0, W * .8), y: R(0, H * .25), vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1 }); }
+
+  const dv = e => { tx = e.clientX / W - .5; ty = e.clientY / H - .5; };
+  addEventListener('pointermove', e => { dv(e); if (!ridotto) trail.push({ x: e.clientX, y: e.clientY, l: 1, vx: R(-.3, .3), vy: R(.1, .5), r: R(1.5, 3.5) }); });
+  addEventListener('pointerdown', e => {
+    dv(e);
+    if (!cuore) faiCuore(e.clientX, e.clientY);
+    else { for (let i = 0; i < 18; i++) trail.push({ x: e.clientX, y: e.clientY, l: 1, vx: R(-2.2, 2.2), vy: R(-2.2, 2.2), r: R(2, 4) }); cadente(); }
+  });
+
+  let last = 0;
+  function frame(t) {
+    const dt = Math.min((t - (last || t)) / 16.7, 3); last = t;
+    px += (tx - px) * .04; py += (ty - py) * .04;
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    x.drawImage(neb, -W * .03 - px * 16, -H * .03 - py * 10, W * 1.06, H * 1.06);
+    x.drawImage(dust, -W * .05 - px * 34, -H * .05 - py * 22, W * 1.1, H * 1.1);
+    x.globalCompositeOperation = 'lighter';
+
+    for (const m of motes) {
+      m.x += m.vx * dt; m.y += m.vy * dt; if (m.x < -30) m.x = W + 30; if (m.x > W + 30) m.x = -30; if (m.y < -30) m.y = H + 30; if (m.y > H + 30) m.y = -30;
+      glow(m.s, m.x - px * 50 * m.z, m.y - py * 34 * m.z, m.r * 2, m.a * (.7 + .3 * Math.sin(t / 2400 + m.o)));
+    }
+    for (const s of stars) {
+      const tw = ridotto ? .85 : .6 + .25 * Math.sin(t / 1000 * s.f + s.o) + .15 * Math.sin(t / 330 * s.f + s.o * 3), X = s.x - px * 22 * s.z, Y = s.y - py * 14 * s.z, a = tw * (.45 + s.z * .55);
+      glow(s.s, X, Y, s.r * (s.br ? 16 : 9), a);
+      x.globalAlpha = Math.min(1, a + .25); x.fillStyle = '#fff'; x.beginPath(); x.arc(X, Y, s.r * .42, 0, PI2); x.fill();
+      if (s.br) glow(s.s, X, Y, s.r * 34 * (.8 + .2 * tw), a * .28);
+    }
+    for (const h of heart) {
+      if (h.delay > 0) { h.delay -= dt; continue; }
+      if (h.vx === undefined) { h.vx = Math.cos(h.ang) * h.sp; h.vy = Math.sin(h.ang) * h.sp; }
+      const bt = 1 + .025 * Math.pow(Math.sin(t / 420), 2), gx = W / 2 + (h.tx - W / 2) * bt, gy = H * .3 + (h.ty - H * .3) * bt, dm = Math.pow(.9, dt);
+      h.vx = (h.vx + (gx - h.x) * h.k * dt) * dm; h.vy = (h.vy + (gy - h.y) * h.k * dt) * dm;
+      h.x += h.vx * dt; h.y += h.vy * dt;
+      const p = 1 + .3 * Math.sin(t / 500 + h.o); glow(h.w ? SP.w : SP.p, h.x, h.y, h.r * 10 * p, .85);
+      x.globalAlpha = 1; x.fillStyle = '#fff'; x.beginPath(); x.arc(h.x, h.y, h.r * .45, 0, PI2); x.fill();
+    }
+    for (let i = trail.length - 1; i >= 0; i--) {
+      const p = trail[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.l -= .02 * dt;
+      if (p.l <= 0) { trail.splice(i, 1); continue; }
+      glow(SP.b, p.x, p.y, p.r * 6 * p.l + 4, p.l * .9);
+    }
+    for (let i = shoot.length - 1; i >= 0; i--) {
+      const c = shoot[i]; c.x += c.vx * dt; c.y += c.vy * dt; c.l -= .011 * dt;
+      if (c.l <= 0) { shoot.splice(i, 1); continue; }
+      if (Math.random() < .5) trail.push({ x: c.x, y: c.y, l: .7, vx: R(-.3, .3), vy: R(-.3, .3), r: R(.8, 1.6) });
+      const g = x.createLinearGradient(c.x, c.y, c.x - c.vx * 26, c.y - c.vy * 26);
+      g.addColorStop(0, `rgba(255,255,255,${c.l})`); g.addColorStop(.4, `rgba(190,205,255,${c.l * .4})`); g.addColorStop(1, 'rgba(255,170,220,0)');
+      x.globalAlpha = 1; x.strokeStyle = g; x.lineWidth = 2.2; x.lineCap = 'round'; x.beginPath(); x.moveTo(c.x, c.y); x.lineTo(c.x - c.vx * 26, c.y - c.vy * 26); x.stroke();
+      glow(SP.w, c.x, c.y, 24, c.l);
+    }
+    if (!ridotto && Math.random() < .0035 * dt) cadente();
+    requestAnimationFrame(frame);
+  }
+  addEventListener('resize', resize); resize(); requestAnimationFrame(frame); setTimeout(cadente, 2500);
+})();
+</script>
+</body>
+</html>
